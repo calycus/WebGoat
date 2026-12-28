@@ -82,6 +82,8 @@
     <it.threads>4</it.threads>
     <jacoco.version>0.8.11</jacoco.version>
     <java.version>25</java.version>
+    <!-- Laboratorio: corrige CVE críticos de Tomcat embebido (11.0.27 -> 11.0.30). -->
+    <tomcat.version>11.0.30</tomcat.version>
     <jaxb.version>2.3.1</jaxb.version>
     <jjwt.version>0.9.1</jjwt.version>
     <jose4j.version>0.9.6</jose4j.version>
