@@ -6,12 +6,16 @@ package org.owasp.webgoat.container.users;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import lombok.AllArgsConstructor;
 import org.owasp.webgoat.container.i18n.PluginMessages;
 import org.owasp.webgoat.container.session.Course;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,13 +44,14 @@ public class AdminController {
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$";
   private static final int TEMP_PASSWORD_LENGTH = 12;
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+  private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9._-]{3,45}$");
 
   private final UserService userService;
   private final UserProgressRepository userProgressRepository;
   private final Course course;
   private final PluginMessages pluginMessages;
 
-  // ── User list ──────────────────────────────────────────────────────────────
+  // ── User list ────────────────────────────────────────────────────────────────
 
   /**
    * Returns every registered user together with a progress summary (lessons solved, assignments
@@ -75,7 +80,7 @@ public class AdminController {
         .toList();
   }
 
-  // ── User detail ────────────────────────────────────────────────────────────
+  // ── User detail ──────────────────────────────────────────────────────────────
 
   /**
    * Returns lesson-level progress for a single user. Each entry in the returned list contains the
@@ -83,7 +88,11 @@ public class AdminController {
    */
   @GetMapping("/users/{username}")
   @PreAuthorize("hasAuthority('WEBGOAT_ADMIN')")
-  public ResponseEntity<UserDetail> userDetail(@PathVariable String username) {
+  public ResponseEntity<?> userDetail(@PathVariable String username) {
+    if (!USERNAME_PATTERN.matcher(username).matches()) {
+      return ResponseEntity.badRequest().body(Map.of("error", "Usuario inválido"));
+    }
+
     WebGoatUser user =
         userService.getAllUsers().stream()
             .filter(u -> u.getUsername().equals(username))
@@ -150,7 +159,13 @@ public class AdminController {
     return category != null ? pluginMessages.getMessage(category.getName()) : "UNKNOWN";
   }
 
-  // ── Password reset ─────────────────────────────────────────────────────────
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<Map<String, String>> handleUnexpected(Exception exception) {
+    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .body(Map.of("error", "No se pudo completar la solicitud"));
+  }
+
+  // ── Password reset ────────────────────────────────────────────────────────
 
   /**
    * Resets a user's password to a randomly generated temporary password and returns it in the
@@ -182,7 +197,7 @@ public class AdminController {
     return sb.toString();
   }
 
-  // ── DTOs ───────────────────────────────────────────────────────────────────
+  // ── DTOs ──────────────────────────────────────────────────────────────────
 
   /** Summary row displayed in the user table. */
   public record UserSummary(
